@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deepfake Detection System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            margin: 2rem auto;
+            max-width: 1200px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            border-radius: 20px 20px 0 0;
+            padding: 2rem;
+            text-align: center;
+        }
+        
+        .upload-area {
+            border: 3px dashed #007bff;
+            border-radius: 15px;
+            padding: 3rem;
+            text-align: center;
+            background: #f8f9fa;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .upload-area:hover {
+            border-color: #0056b3;
+            background: #e3f2fd;
+        }
+        
+        .upload-area.dragover {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+        
+        .result-card {
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border: none;
+            margin-top: 2rem;
+        }
+        
+        .fake-result {
+            border-left: 5px solid #dc3545;
+            background: linear-gradient(135deg, #ffe6e6, #ffcccc);
+        }
+        
+        .real-result {
+            border-left: 5px solid #28a745;
+            background: linear-gradient(135deg, #e6ffe6, #ccffcc);
+        }
+        
+        .confidence-bar {
+            height: 25px;
+            border-radius: 15px;
+            background: linear-gradient(90deg, #28a745, #ffc107, #dc3545);
+        }
+        
+        .loading {
+            display: none;
+        }
+        
+        .progress-ring {
+            width: 50px;
+            height: 50px;
+        }
+        
+        .progress-ring circle {
+            fill: transparent;
+            stroke: #007bff;
+            stroke-width: 4;
+            stroke-dasharray: 157;
+            stroke-dashoffset: 157;
+            animation: progress 2s ease-in-out infinite;
+        }
+        
+        @keyframes progress {
+            0% { stroke-dashoffset: 157; }
+            50% { stroke-dashoffset: 39; }
+            100% { stroke-dashoffset: 157; }
+        }
+        
+        .feature-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            height: 100%;
+            transition: transform 0.3s ease;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .stats-card {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            text-align: center;
+        }
+        
+        .accuracy-display {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .accuracy-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 0.5rem 0;
+        }
+        
+        .metric-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1rem;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            height: 100%;
+        }
+        
+        .history-item {
+            border-left: 3px solid #007bff;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            background: #f8f9fa;
+            border-radius: 0 10px 10px 0;
+        }
+        
+        .tutorial-step {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 1.5rem;
+        }
+        
+        .comparison-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 1.5rem;
+        }
+        
+        .nav-tabs .nav-link.active {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            border: none;
+        }
+        
+        .tab-content {
+            background: white;
+            border-radius: 0 0 15px 15px;
+            padding: 1.5rem;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .info-icon {
+            color: #007bff;
+            margin-right: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="main-container">
+            <!-- Header -->
+            <div class="header">
+                <h1><i class="fas fa-shield-alt"></i> Deepfake Detection System</h1>
+                <p class="lead">Advanced AI-powered detection of manipulated images and videos</p>
+            </div>
+            
+            <!-- Model Accuracy Display -->
+            <div class="container-fluid p-4">
+                <div class="accuracy-display" id="accuracyDisplay">
+                    <h4><i class="fas fa-chart-line"></i> Model Performance</h4>
+                    <div class="accuracy-value" id="accuracyValue">Calculating...</div>
+                    <p class="mb-0">Based on validation testing</p>
+                </div>
+            </div>
+            
+            <!-- Main Content -->
+            <div class="container-fluid px-4 pb-4">
+                <!-- Navigation Tabs -->
+                <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="detect-tab" data-bs-toggle="tab" data-bs-target="#detect" type="button" role="tab">
+                            <i class="fas fa-search"></i> Detect
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="stats-tab" data-bs-toggle="tab" data-bs-target="#stats" type="button" role="tab">
+                            <i class="fas fa-chart-bar"></i> Statistics
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="history-tab" data-bs-toggle="tab" data-bs-target="#history" type="button" role="tab">
+                            <i class="fas fa-history"></i> History
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tutorial-tab" data-bs-toggle="tab" data-bs-target="#tutorial" type="button" role="tab">
+                            <i class="fas fa-graduation-cap"></i> Tutorial
+                        </button>
+                    </li>
+                </ul>
+                
+                <div class="tab-content" id="mainTabsContent">
+                    <!-- Detection Tab -->
+                    <div class="tab-pane fade show active" id="detect" role="tabpanel">
+                        <!-- Upload Section -->
+                        <div class="row">
+                            <div class="col-lg-8 mx-auto">
+                                <div class="upload-area" id="uploadArea">
+                                    <div id="uploadContent">
+                                        <i class="fas fa-cloud-upload-alt fa-4x text-primary mb-3"></i>
+                                        <h4>Upload Image for Analysis</h4>
+                                        <p>Drag and drop an image here or click to browse</p>
+                                        <input type="file" id="fileInput" accept="image/*" style="display: none;">
+                                        <button class="btn btn-primary btn-lg" onclick="document.getElementById('fileInput').click()">
+                                            <i class="fas fa-folder-open"></i> Choose File
+                                        </button>
+                                    </div>
+                                    <div id="uploadLoading" class="loading">
+                                        <div class="progress-ring mx-auto mb-3">
+                                            <svg>
+                                                <circle cx="25" cy="25" r="20"></circle>
+                                            </svg>
+                                        </div>
+                                        <h5>Analyzing image...</h5>
+                                        <p>Please wait while our AI processes your image</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Batch Upload Section -->
+                        <div class="row mt-4">
+                            <div class="col-lg-8 mx-auto">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-layer-group"></i> Batch Upload</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <input type="file" id="batchInput" multiple accept="image/*" style="display: none;">
+                                        <button class="btn btn-secondary" onclick="document.getElementById('batchInput').click()">
+                                            <i class="fas fa-images"></i> Select Multiple Images
+                                        </button>
+                                        <button class="btn btn-success ms-2" id="batchAnalyzeBtn" onclick="analyzeBatch()" disabled>
+                                            <i class="fas fa-play"></i> Analyze All
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Results Section -->
+                        <div id="resultsSection" style="display: none;">
+                            <div class="row">
+                                <div class="col-12">
+                                    <div class="result-card card" id="resultCard">
+                                        <div class="card-body">
+                                            <h5 class="card-title">
+                                                <i class="fas fa-search"></i> Analysis Result
+                                            </h5>
+                                            <div id="resultContent"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Statistics Tab -->
+                    <div class="tab-pane fade" id="stats" role="tabpanel">
+                        <div class="row">
+                            <div class="col-md-3 mb-4">
+                                <div class="metric-card">
+                                    <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+                                    <h5>Accuracy</h5>
+                                    <h3 id="statsAccuracy">-</h3>
+                                    <p class="text-muted">Model accuracy</p>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-4">
+                                <div class="metric-card">
+                                    <i class="fas fa-bullseye fa-2x text-primary mb-2"></i>
+                                    <h5>Precision</h5>
+                                    <h3 id="statsPrecision">-</h3>
+                                    <p class="text-muted">Correct positives</p>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-4">
+                                <div class="metric-card">
+                                    <i class="fas fa-crosshairs fa-2x text-warning mb-2"></i>
+                                    <h5>Recall</h5>
+                                    <h3 id="statsRecall">-</h3>
+                                    <p class="text-muted">Detection rate</p>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-4">
+                                <div class="metric-card">
+                                    <i class="fas fa-balance-scale fa-2x text-info mb-2"></i>
+                                    <h5>F1-Score</h5>
+                                    <h3 id="statsF1">-</h3>
+                                    <p class="text-muted">Harmonic mean</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-info-circle info-icon"></i> Model Information</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <p><strong>Model Name:</strong> <span id="modelName">Loading...</span></p>
+                                                <p><strong>Input Shape:</strong> <span id="inputShape">Loading...</span></p>
+                                                <p><strong>Batch Size:</strong> <span id="batchSize">Loading...</span></p>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <p><strong>Number of Classes:</strong> <span id="numClasses">Loading...</span></p>
+                                                <p><strong>Status:</strong> <span id="modelStatus">Loading...</span></p>
+                                                <p><strong>Learning Rate:</strong> <span id="learningRate">Loading...</span></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- History Tab -->
+                    <div class="tab-pane fade" id="history" role="tabpanel">
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-history"></i> Analysis History</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div id="historyContent">
+                                            <p class="text-center text-muted">No analysis history yet. Upload images to see results here.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tutorial Tab -->
+                    <div class="tab-pane fade" id="tutorial" role="tabpanel">
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="tutorial-step">
+                                    <h4><i class="fas fa-info-circle info-icon"></i> What are Deepfakes?</h4>
+                                    <p>Deepfakes are synthetic media in which a person in an existing image or video is replaced with someone else's likeness using artificial neural networks. They can be used to create convincing but fake videos, images, or audio recordings.</p>
+                                </div>
+                                
+                                <div class="tutorial-step">
+                                    <h4><i class="fas fa-exclamation-triangle info-icon"></i> Why Detection Matters</h4>
+                                    <p>Deepfakes pose significant risks including misinformation, fraud, and privacy violations. Our AI-powered detection system helps identify manipulated content to protect individuals and society from these threats.</p>
+                                </div>
+                                
+                                <div class="tutorial-step">
+                                    <h4><i class="fas fa-eye info-icon"></i> How to Spot Deepfakes</h4>
+                                    <ul>
+                                        <li>Look for unnatural eye movements or blinking patterns</li>
+                                        <li>Check for inconsistent lighting or shadows</li>
+                                        <li>Notice unusual skin textures or facial features</li>
+                                        <li>Pay attention to audio sync issues</li>
+                                        <li>Be wary of content that seems too sensational</li>
+                                    </ul>
+                                </div>
+                                
+                                <div class="tutorial-step">
+                                    <h4><i class="fas fa-shield-alt info-icon"></i> How Our System Works</h4>
+                                    <p>Our deepfake detection system uses advanced convolutional neural networks trained on thousands of real and fake images. It analyzes facial features, textures, and inconsistencies that are difficult for humans to detect.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Features Section -->
+                <div class="row mt-5">
+                    <div class="col-12">
+                        <h3 class="text-center mb-4">Key Features</h3>
+                    </div>
+                    <div class="col-md-4 mb-4">
+                        <div class="feature-card">
+                            <div class="text-center">
+                                <i class="fas fa-brain fa-3x text-primary mb-3"></i>
+                                <h5>Advanced AI</h5>
+                                <p>Powered by state-of-the-art deep learning models including EfficientNet and attention mechanisms</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-4">
+                        <div class="feature-card">
+                            <div class="text-center">
+                                <i class="fas fa-bolt fa-3x text-warning mb-3"></i>
+                                <h5>Fast Analysis</h5>
+                                <p>Get results in seconds with our optimized inference pipeline</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-4">
+                        <div class="feature-card">
+                            <div class="text-center">
+                                <i class="fas fa-chart-line fa-3x text-success mb-3"></i>
+                                <h5>High Accuracy</h5>
+                                <p>Advanced ensemble methods ensure reliable detection with confidence scores</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let selectedFiles = [];
+        let analysisHistory = [];
+        
+        // File input handling
+        document.getElementById('fileInput').addEventListener('change', handleFileSelect);
+        document.getElementById('batchInput').addEventListener('change', handleBatchSelect);
+        
+        // Drag and drop functionality
+        const uploadArea = document.getElementById('uploadArea');
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                analyzeImage(files[0]);
+            }
+        });
+        
+        // Fetch and display model accuracy when page loads
+        window.addEventListener('load', function() {
+            fetchModelAccuracy();
+            fetchModelInfo();
+        });
+        
+        // Tab change event to load stats when stats tab is selected
+        document.getElementById('stats-tab').addEventListener('click', function() {
+            fetchModelAccuracy();
+            fetchModelInfo();
+        });
+        
+        function fetchModelAccuracy() {
+            fetch('/model_accuracy')
+            .then(response => response.json())
+            .then(data => {
+                const accuracyDisplay = document.getElementById('accuracyValue');
+                if (data.error) {
+                    accuracyDisplay.textContent = 'Error loading accuracy';
+                    accuracyDisplay.className = 'accuracy-value text-danger';
+                } else {
+                    accuracyDisplay.textContent = data.accuracy_percentage;
+                    accuracyDisplay.className = 'accuracy-value';
+                    
+                    // Add tooltip with detailed metrics
+                    accuracyDisplay.title = `Accuracy: ${data.accuracy_percentage}\nPrecision: ${(data.precision*100).toFixed(2)}%\nRecall: ${(data.recall*100).toFixed(2)}%\nF1-Score: ${(data.f1_score*100).toFixed(2)}%`;
+                    
+                    // Update stats tab
+                    document.getElementById('statsAccuracy').textContent = data.accuracy_percentage;
+                    document.getElementById('statsPrecision').textContent = (data.precision*100).toFixed(2) + '%';
+                    document.getElementById('statsRecall').textContent = (data.recall*100).toFixed(2) + '%';
+                    document.getElementById('statsF1').textContent = (data.f1_score*100).toFixed(2) + '%';
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching model accuracy:', error);
+                document.getElementById('accuracyValue').textContent = 'Error loading accuracy';
+                document.getElementById('accuracyValue').className = 'accuracy-value text-danger';
+            });
+        }
+        
+        function fetchModelInfo() {
+            fetch('/detailed_model_info')
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('modelName').textContent = 'Error';
+                    document.getElementById('inputShape').textContent = 'Error';
+                    document.getElementById('numClasses').textContent = 'Error';
+                    document.getElementById('modelStatus').textContent = 'Error';
+                    document.getElementById('batchSize').textContent = 'Error';
+                    document.getElementById('learningRate').textContent = 'Error';
+                } else {
+                    document.getElementById('modelName').textContent = data.model_name;
+                    document.getElementById('inputShape').textContent = data.input_shape[0] + 'x' + data.input_shape[1];
+                    document.getElementById('numClasses').textContent = data.num_classes;
+                    document.getElementById('modelStatus').textContent = data.model_loaded ? 'Loaded' : 'Not Loaded';
+                    document.getElementById('modelStatus').className = data.model_loaded ? 'text-success' : 'text-danger';
+                    document.getElementById('batchSize').textContent = data.batch_size;
+                    document.getElementById('learningRate').textContent = data.learning_rate;
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching model info:', error);
+                document.getElementById('modelName').textContent = 'Error';
+                document.getElementById('inputShape').textContent = 'Error';
+                document.getElementById('numClasses').textContent = 'Error';
+                document.getElementById('modelStatus').textContent = 'Error';
+                document.getElementById('batchSize').textContent = 'Error';
+                document.getElementById('learningRate').textContent = 'Error';
+            });
+        }
+        
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                analyzeImage(file);
+            }
+        }
+        
+        function handleBatchSelect(event) {
+            selectedFiles = Array.from(event.target.files);
+            const batchBtn = document.getElementById('batchAnalyzeBtn');
+            batchBtn.disabled = selectedFiles.length === 0;
+            if (selectedFiles.length > 0) {
+                batchBtn.textContent = `Analyze ${selectedFiles.length} Images`;
+            }
+        }
+        
+        function analyzeImage(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please select an image file.');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            showLoading();
+            
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    showResult(data);
+                    addToHistory(data);
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                showError('Error analyzing image: ' + error.message);
+            });
+        }
+        
+        function analyzeBatch() {
+            if (selectedFiles.length === 0) return;
+            
+            const formData = new FormData();
+            selectedFiles.forEach(file => {
+                formData.append('files', file);
+            });
+            
+            showLoading();
+            
+            fetch('/batch_upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    showBatchResults(data.results);
+                    data.results.forEach(result => {
+                        if (!result.error) {
+                            addToHistory(result);
+                        }
+                    });
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                showError('Error analyzing images: ' + error.message);
+            });
+        }
+        
+        function showLoading() {
+            document.getElementById('uploadContent').style.display = 'none';
+            document.getElementById('uploadLoading').style.display = 'block';
+            document.getElementById('resultsSection').style.display = 'none';
+        }
+        
+        function hideLoading() {
+            document.getElementById('uploadContent').style.display = 'block';
+            document.getElementById('uploadLoading').style.display = 'none';
+        }
+        
+        function showResult(data) {
+            const resultsSection = document.getElementById('resultsSection');
+            const resultCard = document.getElementById('resultCard');
+            const resultContent = document.getElementById('resultContent');
+            
+            const isFake = data.prediction === 'Fake';
+            const confidence = Math.round(data.confidence * 100);
+            
+            resultCard.className = `result-card card ${isFake ? 'fake-result' : 'real-result'}`;
+            
+            resultContent.innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><strong>Prediction:</strong></h6>
+                        <div class="alert ${isFake ? 'alert-danger' : 'alert-success'}">
+                            <i class="fas ${isFake ? 'fa-exclamation-triangle' : 'fa-check-circle'}"></i>
+                            <strong>${data.prediction}</strong>
+                        </div>
+                        
+                        <h6><strong>Confidence:</strong></h6>
+                        <div class="confidence-bar">
+                            <div class="progress" style="height: 25px;">
+                                <div class="progress-bar ${isFake ? 'bg-danger' : 'bg-success'}" 
+                                     style="width: ${confidence}%"></div>
+                            </div>
+                            <small class="text-muted">${confidence}%</small>
+                        </div>
+                        
+                        <h6 class="mt-3"><strong>File Information:</strong></h6>
+                        <p><strong>Name:</strong> ${data.filename}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><strong>Probability Breakdown:</strong></h6>
+                        <div class="mb-2">
+                            <small>Real: ${Math.round(data.real_probability * 100)}%</small>
+                            <div class="progress" style="height: 10px;">
+                                <div class="progress-bar bg-success" style="width: ${data.real_probability * 100}%"></div>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <small>Fake: ${Math.round(data.fake_probability * 100)}%</small>
+                            <div class="progress" style="height: 10px;">
+                                <div class="progress-bar bg-danger" style="width: ${data.fake_probability * 100}%"></div>
+                            </div>
+                        </div>
+                        
+                        <h6 class="mt-3"><strong>Interpretation:</strong></h6>
+                        <p>${getInterpretation(data)}</p>
+                    </div>
+                </div>
+            `;
+            
+            resultsSection.style.display = 'block';
+        }
+        
+        function getInterpretation(data) {
+            const confidence = data.confidence * 100;
+            const isFake = data.prediction === 'Fake';
+            
+            if (confidence > 90) {
+                return isFake ? 
+                    "This image is very likely to be a deepfake with high confidence." : 
+                    "This image appears to be authentic with high confidence.";
+            } else if (confidence > 70) {
+                return isFake ? 
+                    "This image is likely to be a deepfake, but there's some uncertainty." : 
+                    "This image appears to be authentic, but there's some uncertainty.";
+            } else {
+                return "The system is uncertain about this image. Manual verification is recommended.";
+            }
+        }
+        
+        function showBatchResults(results) {
+            const resultsSection = document.getElementById('resultsSection');
+            const resultCard = document.getElementById('resultCard');
+            const resultContent = document.getElementById('resultContent');
+            
+            resultCard.className = 'result-card card';
+            
+            let html = '<h6><strong>Batch Analysis Results:</strong></h6>';
+            let fakeCount = 0;
+            let realCount = 0;
+            
+            results.forEach((result, index) => {
+                if (result.error) {
+                    html += `<div class="alert alert-warning">
+                        <strong>${result.filename}:</strong> ${result.error}
+                    </div>`;
+                } else {
+                    const isFake = result.prediction === 'Fake';
+                    const confidence = Math.round(result.confidence * 100);
+                    
+                    if (isFake) fakeCount++;
+                    else realCount++;
+                    
+                    html += `<div class="alert ${isFake ? 'alert-danger' : 'alert-success'} mb-2">
+                        <strong>${result.filename}:</strong> ${result.prediction} (${confidence}% confidence)
+                    </div>`;
+                }
+            });
+            
+            // Add summary
+            html += `
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h6><strong>Batch Summary</strong></h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p><i class="fas fa-exclamation-triangle text-danger"></i> Fake images: <strong>${fakeCount}</strong></p>
+                            </div>
+                            <div class="col-md-6">
+                                <p><i class="fas fa-check-circle text-success"></i> Real images: <strong>${realCount}</strong></p>
+                            </div>
+                        </div>
+                        <p class="mb-0">Total processed: <strong>${results.length}</strong></p>
+                    </div>
+                </div>
+            `;
+            
+            resultContent.innerHTML = html;
+            resultsSection.style.display = 'block';
+        }
+        
+        function showError(message) {
+            const resultsSection = document.getElementById('resultsSection');
+            const resultCard = document.getElementById('resultCard');
+            const resultContent = document.getElementById('resultContent');
+            
+            resultCard.className = 'result-card card';
+            resultContent.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <strong>Error:</strong> ${message}
+                </div>
+            `;
+            resultsSection.style.display = 'block';
+        }
+        
+        function addToHistory(data) {
+            // Add to history array
+            analysisHistory.unshift({
+                ...data,
+                timestamp: new Date().toLocaleString()
+            });
+            
+            // Keep only the last 10 items
+            if (analysisHistory.length > 10) {
+                analysisHistory = analysisHistory.slice(0, 10);
+            }
+            
+            // Update history display if on history tab
+            updateHistoryDisplay();
+        }
+        
+        function updateHistoryDisplay() {
+            const historyContent = document.getElementById('historyContent');
+            
+            if (analysisHistory.length === 0) {
+                historyContent.innerHTML = '<p class="text-center text-muted">No analysis history yet. Upload images to see results here.</p>';
+                return;
+            }
+            
+            let html = '';
+            analysisHistory.forEach((item, index) => {
+                const isFake = item.prediction === 'Fake';
+                const confidence = Math.round(item.confidence * 100);
+                
+                html += `
+                    <div class="history-item">
+                        <div class="d-flex justify-content-between">
+                            <h6 class="mb-1">${item.filename}</h6>
+                            <small class="text-muted">${item.timestamp}</small>
+                        </div>
+                        <p class="mb-1">
+                            <span class="badge ${isFake ? 'bg-danger' : 'bg-success'}">
+                                ${item.prediction} (${confidence}%)
+                            </span>
+                        </p>
+                        <small class="text-muted">Real: ${(item.real_probability * 100).toFixed(1)}% | Fake: ${(item.fake_probability * 100).toFixed(1)}%</small>
+                    </div>
+                `;
+            });
+            
+            historyContent.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
